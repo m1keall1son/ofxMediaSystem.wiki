@@ -28,22 +28,38 @@ float speed = 10.f;
 //add a data component to the entity, this returns a handle to access that data
 std::weak_ptr<SomeData> componentHandle = entity->createComponent<SomeData>(speed);
 
-//there's a default method for drawing things to the screen by creating a LayeredRenderer system.
-scene->createSystem<LayeredRenderer>(*scene);
+...
 
-//the LayeredRenderer will draw component wrapped in a Drawable<typename T> template.
-//the template argument must fit the drawable concept by having a "void draw()" method
-struct DrawText {
-    DrawText(std::string m, glm::vec2 pos):message(std::move(m)),position(std::move(pos)){}
+struct SayMessage {
+    SayMessage(Entity& ent, std::string m):myEntity(ent),message(std::move(m)){}
     std::string message;
-    glm::vec2 position;
+    Entity& myEntity;
+    
+    void setMessage(std::string m){ message = std::move(m); }
+
     void draw(){
-        ofDrawBitMappedString(message, position.x, position.y);
+        auto pos = ent.getPosition();
+        ofDrawBitMappedString(message, pos.x, pos.y);
     }
 };
 
-//lets have this component put a message on screen
-entity->createComponent<mediasystem::Drawable<DrawText>>("Hello World", glm::vec2(10,10));
+//there's a default method for drawing things to the screen by creating a LayeredRenderer system.
+//first describe what types you want to be able to draw.  NOTE: these types MUST have a void draw() method
+using MyRenderer = ms::LayeredRenderer<SayMessage, ofMesh, ...etc>;
+
+scene->createSystem<MyRenderer>(*scene);
+
+//to use the layered renderer, wrap your type in an ms::Drawable<typename T> wrapper, which priovides color, alpha, draw order, etc.
+using DrawableMessage = ms::Drawable<SayMessage>;
+
+//lets have this component put a message on screen, create the component and lock the handle to get the pointer
+auto draw = entity->createComponent<DrawableMessage>(*entity, "Hello World").lock();
+draw->setColor(...);
+draw->setAlpha(...);
+draw->setDrawOrder(...);
+draw->setMessage(...); // the wrapper derives from the passed type giving access to all methods and members
+
+...
 
 mSceneManager.initScenes(); //will initialize ALL scenes
 mSceneManager.changeSceneTo(scene); //will cause scene to 'transition in'
